@@ -1,0 +1,14 @@
+# generated artifacts
+_generated/
+_reports/
+*-audit.json
+*-pr-plan.md
+*.log
+*.tmp
+
+# local env
+.vscode-test/
+
+# OS
+.DS_Store
+Thumbs.db

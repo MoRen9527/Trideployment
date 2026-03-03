@@ -1,0 +1,11 @@
+{
+  "name": "avatar-react",
+  "language": "node-ts",
+  "dockerTemplate": "Dockerfile.node",
+  "ciTemplate": "github-actions-node.yml",
+  "k8sDefaults": {
+    "namespace": "avatar-react",
+    "port": 3000,
+    "healthPath": "/health"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "tripilot",
+  "language": "node-ts",
+  "dockerTemplate": "Dockerfile.node",
+  "ciTemplate": "github-actions-node.yml",
+  "k8sDefaults": {
+    "namespace": "tripilot",
+    "port": 3000,
+    "healthPath": "/health"
+  }
+}

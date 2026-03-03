@@ -1,0 +1,11 @@
+{
+  "name": "tristaciss",
+  "language": "python",
+  "dockerTemplate": "Dockerfile.python",
+  "ciTemplate": "github-actions-python.yml",
+  "k8sDefaults": {
+    "namespace": "tristaciss",
+    "port": 8008,
+    "healthPath": "/health"
+  }
+}

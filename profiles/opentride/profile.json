@@ -1,0 +1,11 @@
+{
+  "name": "opentride",
+  "language": "node-ts",
+  "dockerTemplate": "Dockerfile.node",
+  "ciTemplate": "github-actions-node.yml",
+  "k8sDefaults": {
+    "namespace": "opentride",
+    "port": 3000,
+    "healthPath": "/global/health"
+  }
+}
