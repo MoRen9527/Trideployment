@@ -1,0 +1,52 @@
+{
+  "name": "triavatar",
+  "language": "node-ts",
+  "dockerTemplate": "Dockerfile.node",
+  "ciTemplate": "github-actions-node.yml",
+  "compatibility": {
+    "versionSource": "package.json version",
+    "consumes": [
+      {
+        "providerRepo": "Tristaciss",
+        "providerService": "tristaciss-backend",
+        "protocol": "http/rest",
+        "surface": "chat/config/provider APIs",
+        "versionRule": "Triavatar release must be validated against the target Tristaciss backend build before promotion.",
+        "validation": "compose smoke + UI happy-path",
+        "status": "active",
+        "lane": "runtime-compose",
+        "notes": "Triavatar is the active separated frontend and should be treated as the canonical UI for Tristaciss backend integration."
+      }
+    ]
+  },
+  "integration": {
+    "role": "frontend-app",
+    "composeEnabled": true,
+    "services": [
+      {
+        "name": "triavatar-web",
+        "image": "node:20-alpine",
+        "workingDir": "/workspace",
+        "command": [
+          "sh",
+          "-lc",
+          "npm install && npm run dev -- --host 0.0.0.0 --port 3000"
+        ],
+        "ports": [
+          {
+            "host": 3000,
+            "container": 3000
+          }
+        ],
+        "volumes": [
+          ".:/workspace"
+        ]
+      }
+    ]
+  },
+  "k8sDefaults": {
+    "namespace": "triavatar",
+    "port": 3000,
+    "healthPath": "/health"
+  }
+}

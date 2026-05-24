@@ -3,6 +3,68 @@
   "language": "python",
   "dockerTemplate": "Dockerfile.python",
   "ciTemplate": "github-actions-python.yml",
+  "compatibility": {
+    "versionSource": "git commit or release tag",
+    "provides": [
+      {
+        "consumerRepo": "Triavatar",
+        "consumerService": "triavatar-web",
+        "protocol": "http/rest",
+        "surface": "chat/config/provider APIs",
+        "versionRule": "Breaking API changes require coordinated Triavatar validation and matrix update before release.",
+        "validation": "compose smoke + API health + targeted regression",
+        "status": "active",
+        "lane": "runtime-compose",
+        "notes": "Backend remains the system-of-record provider for the separated Triavatar frontend."
+      },
+      {
+        "consumerRepo": "Opentride",
+        "consumerService": "opencode-vscode-extension",
+        "protocol": "http/rest openai-compatible",
+        "surface": "modelsDirect /v1/models + /v1/chat/completions",
+        "versionRule": "When an Opentride vibing-code tool is configured against Tristaciss, API compatibility must be validated before promotion.",
+        "validation": "tool-level modelsDirect smoke + chat completion regression",
+        "status": "planned",
+        "lane": "remote-model-api",
+        "notes": "Planned provider role when a concrete Opentride tool such as opencode uses Tristaciss as its model API platform."
+      }
+    ]
+  },
+  "integration": {
+    "role": "backend-service",
+    "composeEnabled": true,
+    "notes": "Triavatar is the canonical separated frontend for integration. The in-repo avatar-react frontend is treated as legacy packaging and excluded from polyrepo compose.",
+    "services": [
+      {
+        "name": "tristaciss-backend",
+        "build": {
+          "context": ".",
+          "dockerfile": "Dockerfile.backend"
+        },
+        "ports": [
+          {
+            "host": 8008,
+            "container": 8008
+          }
+        ],
+        "environment": {
+          "PYTHONPATH": "/app",
+          "PYTHONUNBUFFERED": "1"
+        },
+        "healthcheck": {
+          "test": [
+            "CMD",
+            "python",
+            "-c",
+            "import urllib.request; urllib.request.urlopen('http://localhost:8008/')"
+          ],
+          "interval": "30s",
+          "timeout": "10s",
+          "retries": 3
+        }
+      }
+    ]
+  },
   "k8sDefaults": {
     "namespace": "tristaciss",
     "port": 8008,

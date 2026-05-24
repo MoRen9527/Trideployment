@@ -1,4 +1,5 @@
 # generated artifacts
+.codegraph/
 _generated/
 _reports/
 *-audit.json

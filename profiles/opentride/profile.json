@@ -3,6 +3,39 @@
   "language": "node-ts",
   "dockerTemplate": "Dockerfile.node",
   "ciTemplate": "github-actions-node.yml",
+  "compatibility": {
+    "versionSource": "package.json version",
+    "provides": [
+      {
+        "consumerRepo": "Tripilot",
+        "consumerService": "tripilot-webview",
+        "protocol": "vscode-webview/local-extension",
+        "surface": "tool state, approval UI, opencode session display",
+        "versionRule": "Desktop-facing Opentride integration changes require coordinated Tripilot validation before release.",
+        "validation": "extension host smoke + approval flow regression",
+        "status": "active",
+        "lane": "desktop-product",
+        "notes": "Opentride is the executable integration substrate beneath the Tripilot WebView UI and carries the resumable tool state/messages surfaced by Tripilot."
+      },
+      {
+        "consumerRepo": "Tripilot",
+        "consumerService": "tripilot-webview",
+        "protocol": "http/rest openai-compatible",
+        "surface": "tool-level remote model connectivity configured through Opentride",
+        "versionRule": "When an Opentride vibing-code tool such as opencode is configured to use Tristaciss, the Opentride-side integration must be validated before promotion.",
+        "validation": "tool-level modelsDirect smoke + approval/session-state regression",
+        "status": "planned",
+        "lane": "remote-model-api",
+        "notes": "Tripilot does not directly call Tristaciss; it configures or displays the Opentride-side tool chain that may connect to Tristaciss."
+      }
+    ],
+    "notes": "Toolchain compatibility should be tracked separately when additional Opentride tools become part of executable runtime paths. Remote model APIs are reached by concrete tools under Opentride, not by Tripilot directly."
+  },
+  "integration": {
+    "role": "toolchain-monorepo",
+    "composeEnabled": false,
+    "notes": "Primary dev entry is bun dev inside packages/opencode; excluded from integration compose by default."
+  },
   "k8sDefaults": {
     "namespace": "opentride",
     "port": 3000,

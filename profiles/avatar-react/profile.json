@@ -3,8 +3,13 @@
   "language": "node-ts",
   "dockerTemplate": "Dockerfile.node",
   "ciTemplate": "github-actions-node.yml",
+  "integration": {
+    "role": "legacy-frontend-alias",
+    "composeEnabled": false,
+    "notes": "Legacy profile retained for historical avatar-react naming. Use profiles/triavatar/profile.json for active polyrepo integration."
+  },
   "k8sDefaults": {
-    "namespace": "avatar-react",
+    "namespace": "triavatar",
     "port": 3000,
     "healthPath": "/health"
   }

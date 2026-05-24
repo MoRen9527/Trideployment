@@ -3,6 +3,29 @@
   "language": "node-ts",
   "dockerTemplate": "Dockerfile.node",
   "ciTemplate": "github-actions-node.yml",
+  "compatibility": {
+    "versionSource": "package.json version",
+    "consumes": [
+      {
+        "consumerService": "tripilot-webview",
+        "providerRepo": "Opentride",
+        "providerService": "opencode-vscode-extension",
+        "protocol": "vscode-webview/local-extension",
+        "surface": "tool state, approval UI, opencode session display",
+        "versionRule": "Tripilot desktop release must be validated against the target Opentride VS Code integration build before promotion.",
+        "validation": "extension host smoke + approval flow regression",
+        "status": "active",
+        "lane": "desktop-product",
+        "notes": "Tripilot is the WebView information and approval interface layered on top of the Opentride VS Code integration surface, and should be able to restore tool state/messages after IDE session interruption."
+      }
+    ],
+    "notes": "Tripilot is not part of docker-compose runtime orchestration. It is a display and approval layer over Opentride, not the component that directly talks to remote model APIs."
+  },
+  "integration": {
+    "role": "vscode-extension",
+    "composeEnabled": false,
+    "notes": "Runs inside VS Code/VSCodium extension host and is excluded from docker-compose integration by default."
+  },
   "k8sDefaults": {
     "namespace": "tripilot",
     "port": 3000,
