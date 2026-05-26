@@ -1,4 +1,4 @@
-# generated artifacts
+﻿# generated artifacts
 .codegraph/
 _generated/
 _reports/
@@ -13,3 +13,11 @@ _reports/
 # OS
 .DS_Store
 Thumbs.db
+.cursor/
+node_modules/
+vendor/
+dist/
+build/
+coverage/
+.env
+.env.*
