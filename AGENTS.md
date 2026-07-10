@@ -12,7 +12,7 @@
 ## Local Fact Sources
 
 - 产品事实：`README.md`、`docs/`
-- 代码事实：`tools/`、`templates/`、`profiles/`、`_generated/`
+- 代码事实：`src/`（TypeScript ESM）、`test/`（Jest）
 
 ## Current Registries
 

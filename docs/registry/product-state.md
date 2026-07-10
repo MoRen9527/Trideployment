@@ -2,38 +2,52 @@
 
 ## Module Overview
 
-- `TriDeployment` 负责开发后的自动部署、镜像族、Kubernetes 发布面、GitOps 友好模板和完备性审计工具；当前物理仓库路径仍为 `Trideployment/`，在显式 repo rename 前继续作为兼容路径。
-- 当商业模式涉及上线、部署、环境发布和交付完备性时，应纳入判断。
+- `TriDeployment` 是 TriMetaverse 的统一部署自动化模块。当前已从旧的脚本/模板型仓库演进为 TypeScript ESM 应用，提供完整的 CLI 部署工具链。
+- CLI 命令：`trideploy deploy|deploy-all|stop|status|list|cleanup`，支持 `--target local|docker|k3s` 与 `--help`。
+- 跨进程状态查询已通过 port-based fallback 实现，不依赖进程内实例追踪。
 
 ## Current Product Scope
 
-- 面向多仓库项目的开发后自动部署与交付完备性工具集。
-- 提供项目审计、K8s 应用脚手架、联调工作区、联调 compose、兼容矩阵和 lane smoke plan 生成能力。
-
-- 涉及具体项目代码仓库时，产品侧文档基线应按 `PROJECT.md`、`REQUIREMENTS.md`、产品版 `ROADMAP.md` 和产品版 `STATE.md` 维护；若缺失，应视为待补齐的产品真源缺口。
+- 面向 TriMetaverse 多模块仓库的自动化部署与交付完备性工具集。
+- **Phase 1（已落地）**：LocalTarget — 本地进程部署，npm install → tsc build → spawn start → health check polling → 结果报告。
+- Module registry 管理 5 个模块的部署配置（name、repoPath、build steps、start command、env、port、healthUrl）。
+- Cleanup 命令支持 zombie 进程清理（仅杀 LISTENING 状态，跳过 TIME_WAIT PID 0）。
 
 ## Current Progress
 
-- 已具备根级 `AGENTS.md`、`README.md`、`docs/`、`tools/`、`templates/`、`profiles/` 和生成输出目录。
-- 当前不是空仓占位，而是已有可执行脚本和模板体系的实施模块。
+- ✅ TypeScript ESM 架构，`src/` 目录下 6 个源文件：`index.ts`, `cli.ts`, `deployer.ts`, `config.ts`, `registry.ts`, `types.ts`
+- ✅ `src/targets/local.ts` — LocalTarget 完整实现（build、deploy、stop、status、listRunning、cleanup）
+- ✅ `test/deployer.test.ts` — 10 项测试全部通过
+- ✅ `bin: { trideploy: "./dist/src/cli.js" }` — 可作为全局命令使用
+- ✅ 端到端验证通过：`trideploy deploy TriMC` → 部署成功 → health check 200 OK
+- ✅ 5 模块 registry：TriModel、TriMC、TriGateway、TriDeployment、TriTest
 
 ## Bug And Gap State
 
-- 生成物和报告需要按实际生成时间判断，不能默认视为当前有效交付件。
-- 多仓部署模板需要持续跟随各模块实际技术栈演进，否则会出现模板漂移。
+- `status` 命令的跨进程 fallback 依赖 `knownConfigs` 传入，若 CLI 未传则退化为 `running: false`。
+- `deploy-all` 当前串行执行，未来应支持并行部署。
+- Docker / K3s / K8s 目标尚未实现（Phase 2/3）。
 
 ## Cross-Module Dependencies
 
-- 与 `TriPilot`、`TriStaciss`、`TriAvatar`、`Tride`、`vscodium` 等仓库存在部署和联调关系。
-- 与 `TriTest` 在交付完备性与回归门禁侧互补。
-- 与 `TriMetaverse` 的总体战略和阶段判断保持一致。
+- 直接支撑 TriMC 的部署与持续交付。
+- 与 TriTest 在交付完备性侧互补：部署后自动触发测试验证。
+- 模块配置依赖各模块自身的 `package.json` 与构建约定。
 
 ## Architecture State
 
-- 当前以 `docs/`、`templates/`、`tools/`、`profiles/` 和 `_generated/` 为核心结构。
+- 核心架构：`CLI (cli.ts)` → `Deployer (deployer.ts)` → `DeployTarget (types.ts)` → `LocalTarget (targets/local.ts)`
+- 工厂模式：`createTarget()` 根据 `--target` 标志创建对应 DeployTarget 实例。
+- 配置层：`config.ts` 读取环境变量，`registry.ts` 管理模块清单。
 
 ## Sources
 
 - `../../AGENTS.md`
 - `../../README.md`
-- `../../docs/`
+- `../../package.json`
+- `../../src/cli.ts`
+- `../../src/deployer.ts`
+- `../../src/targets/local.ts`
+- `../../src/registry.ts`
+- `../../src/types.ts`
+- `../../test/deployer.test.ts`

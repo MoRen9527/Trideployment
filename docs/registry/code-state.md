@@ -1,47 +1,114 @@
-# Trideployment Code State
+# TriDeployment Code State
 
 ## Repository Map
 
-- `tools/`：审计、脚手架和联调生成脚本
-- `templates/`：Docker 和 Kubernetes 模板
-- `profiles/`：仓库画像和兼容元数据
-- `_generated/`：脚手架输出和联调生成物
-- `_reports/`：审计或输出报告
-- `docs/`：部署与架构说明
+- **Language**: TypeScript 5.x (ESM, `"type": "module"`)
+- **Runtime**: Node.js >= 20
+- **Package Manager**: npm
+- **Build**: `tsc` (no bundler)
+- **Test Framework**: Jest + ts-jest
+- **Lint/Format**: ESLint + Prettier
 
-## Current Code Health
+### Source Layout
 
-- 当前是脚本和模板型仓库，不是常驻服务型代码库。
-- 已具备清晰目录分层，但尚未建立 registry 级代码健康评分和 git 热区摘要。
+```
+src/
+├── index.ts              # 公共导出入口
+├── cli.ts                # CLI 主入口（commander）, bin: trideploy
+├── deployer.ts           # 核心 Deployer 类（deployAll, stop, status, list, cleanup）
+├── config.ts             # 环境变量与全局配置
+├── registry.ts           # 模块注册表（5 个模块的 deploy configs）
+├── types.ts              # 接口定义（DeployTarget, ModuleDeployConfig, DeployResult）
+└── targets/
+    └── local.ts          # LocalTarget 实现（build, deploy, stop, status, cleanup）
 
-## Change Tracking Baseline
+test/
+├── deployer.test.ts      # 10 项测试（构建、启动、状态、停止、清理）
+├── test-module/          # 用于 E2E 的测试 fixture 模块
+├── tricm.test.ts         # E2E 端口 (未在当前 Jest config 中)
+└── trimodel.test.ts      # E2E 端口 (未在当前 Jest config 中)
+```
 
-- 关键关注 `tools/`、`templates/` 和 `profiles/` 的结构变化。
-- `_generated/` 和 `_reports/` 应视为输出层，不应反向定义源设计。
+### Legacy Assets
 
-- 涉及具体项目代码仓库时，技术侧文档基线应按 `docs/engineering/DESIGN.md`、技术版 `ROADMAP.md`、技术版 `STATE.md` 以及 `docs/execution/<workstream>/<phase>/PLAN.md`、`SUMMARY.md`、`VERIFICATION.md` 维护；若缺失，应视为待补齐的技术或执行层缺口。
+```
+tools/                    # 旧 PowerShell 脚本 (audit-project, scaffold-k8s-app 等)
+templates/                # Docker / K8s 模板
+profiles/                 # 仓库画像
+_generated/               # 脚手架输出
+_reports/                 # 审计报告
+```
 
-## Local CodeGraph Index
+注意：`tools/`、`templates/`、`profiles/` 是 pre-TypeScript 时代的遗留资产，当前主代码路径为 `src/`。
 
-- 2026-05-24 已由 CTO 小狄技术线完成本地 CodeGraph 试点初始化，并由本模块 CodeRegistry 接管索引摘要。
-- 索引范围为仓根干净索引；`.gitignore` 已排除 `.codegraph/`、`_generated/`、`_reports/`、日志和临时文件。
-- 当前摘要：9 files，2 nodes，0 edges，languages `cpp, go, yaml`。
-- 说明：当前仓库以模板、profile 和 PowerShell 工具为主，CodeGraph 只对少量模板文件形成弱语义图；CodeRegistry 不能把该索引当作完整部署能力证明，仍需以 `tools/`、`templates/`、`profiles/` 人工阅读结论为准。
-- 当前 pending changes 为 `0/0/0`；`.codegraph/` 只作为本地缓存，不作为仓库真源提交。
+### Entry Points
+
+| Entry | Path | Description |
+|-------|------|-------------|
+| `bin` | `dist/src/cli.js` | CLI: `trideploy deploy|deploy-all|stop|status|list|cleanup --target <target>` |
+| `main` | `dist/src/index.js` | 库入口: `export { Deployer, createTarget, ... }` |
+| `types` | `dist/src/index.d.ts` | 类型导出 |
+
+### Dependencies
+
+| Package | Purpose |
+|---------|---------|
+| `commander` | CLI 命令解析 |
+| `chalk` | 终端彩色输出 |
+| `typescript` | 编译 |
+| `jest, ts-jest` | 测试 |
+| `eslint, prettier` | 代码质量 |
+
+## Code Health
+
+### Build
+
+- `npm run build` → `tsc` → `dist/` ✅ Clean passing
+- `npm start` → `node dist/src/cli.js` ✅
+
+### Test
+
+| Suite | Tests | Status |
+|-------|-------|--------|
+| `test/deployer.test.ts` | 10 | ✅ All passing |
+| CLI smoke | manual | ✅ Verified |
+
+### Coverage Summary
+
+| Layer | Status |
+|-------|--------|
+| CLI (cli.ts) | ✅ 6 commands, --target flag, --help |
+| Core (deployer.ts) | ✅ deployAll, status, list, stop, cleanup |
+| Targets (local.ts) | ✅ build, deploy, health check polling, zombie cleanup |
+| Types (types.ts) | ✅ DeployTarget, DeployResult, ModuleDeployConfig 接口 |
+| Config (config.ts) | ✅ 环境变量读取 |
+| Registry (registry.ts) | ✅ 5 模块配置 |
 
 ## Git Health
 
-- 尚未在 registry 中维护分支、模板漂移或脚本热区摘要。
+- **Last commit**: 2026-07-05 (Checkpoint 066: CLI Polish and E2E Deploy)
+- **Uncommitted changes**: business-state.md, product-state.md, code-state.md (本次 registry 更新)
+- **Branches**: main
+- **Recent velocity**: Phase 1 TypeScript 重构 1 个月内完成
 
 ## Quality Risks
 
-- 生成输出可能过时，误读时会把历史结果当成当前状态。
-- 若模板不随多仓实际技术栈更新，部署方案会出现系统性偏差。
+1. **Port-based fallback 脆弱性**: `LocalTarget.status()` 的跨进程状态查询通过 `netstat` port scan 实现；模块启动失败但端口恰好被其他进程占用时会误报 running。
+2. **No persistent state**: 无持久化部署状态存储，重启后丢失历史。
+3. **Sequential deploy-all**: 5 个模块串行部署，单模块失败会影响后续。
+4. **README / AGENTS.md 尚未更新**: 仍引用旧 `tools/`/`templates/` 架构，与当前 `src/` TypeScript 代码库脱节。
+5. **Legacy assets 未清理**: `tools/`、`templates/`、`profiles/` 仍存在于仓库中，与当前 TypeScript 主路径并存。
 
 ## Sources
 
-- `../../tools/`
-- `../../templates/`
-- `../../profiles/`
-- `../../_generated/`
-- `../../_reports/`
+- `../../package.json`
+- `../../tsconfig.json`
+- `../../jest.config.js`
+- `../../src/cli.ts`
+- `../../src/deployer.ts`
+- `../../src/targets/local.ts`
+- `../../src/registry.ts`
+- `../../src/types.ts`
+- `../../src/config.ts`
+- `../../src/index.ts`
+- `../../test/deployer.test.ts`
