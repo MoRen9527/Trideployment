@@ -162,8 +162,11 @@ async function main() {
             stdio: ["ignore", "pipe", "ignore"],
           });
           for (const line of output.split("\n")) {
-            const pidMatch = line.trim().match(/(\d+)\s*$/);
-            if (pidMatch) {
+            // Only kill LISTENING sockets, skip TIME_WAIT (PID 0) and other states
+            const trimmed = line.trim();
+            if (!trimmed.includes("LISTENING")) continue;
+            const pidMatch = trimmed.match(/(\d+)\s*$/);
+            if (pidMatch && pidMatch[1] !== "0") {
               const pid = pidMatch[1];
               console.log(`  Cleaning zombie on port ${m.port} (PID ${pid})`);
               try {
