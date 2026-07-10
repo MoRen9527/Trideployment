@@ -1,0 +1,30 @@
+{
+  "name": "trideployment",
+  "version": "0.1.0",
+  "description": "TriDeployment — automated deployment for all TriMetaverse modules. Direct deploy first, future K3s/K8s support.",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "trideploy": "./dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "npx tsc",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.config.js",
+    "deploy": "node dist/src/cli.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/jest": "^29.5.0",
+    "@types/node": "^20.0.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.0",
+    "typescript": "^5.3.0"
+  }
+}
