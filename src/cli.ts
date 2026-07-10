@@ -3,23 +3,74 @@
  * TriDeploy CLI — automated deployment for TriMetaverse modules.
  *
  * Usage:
- *   node dist/src/cli.js deploy <moduleName>
- *   node dist/src/cli.js deploy-all
- *   node dist/src/cli.js stop <moduleName>
- *   node dist/src/cli.js status <moduleName>
- *   node dist/src/cli.js list
- *   node dist/src/cli.js cleanup
+ *   trideploy deploy <moduleName> [--target local|docker|k3s]
+ *   trideploy deploy-all [--target local|docker|k3s]
+ *   trideploy stop <moduleName>
+ *   trideploy status <moduleName>
+ *   trideploy list
+ *   trideploy cleanup
+ *   trideploy --help
  */
 import { createDeployer } from "./deployer.js";
 import { LocalTarget } from "./targets/local.js";
+import type { DeployTarget, ModuleDeployConfig } from "./types.js";
 import { listModules } from "./registry.js";
+
+const HELP = `TriDeploy — TriMetaverse deployment automation
+
+Usage:
+  trideploy deploy <moduleName> [--target <target>]
+  trideploy deploy-all [--target <target>]
+  trideploy stop <moduleName>
+  trideploy status <moduleName>
+  trideploy list
+  trideploy cleanup
+  trideploy --help
+
+Targets: local (default), docker, k3s (future)
+
+Examples:
+  trideploy deploy TriMC
+  trideploy deploy TriMC --target local
+  trideploy deploy-all
+  trideploy list
+  trideploy status TriMC`;
+
+function parseTargetFlag(args: string[]): { target: string; remaining: string[] } {
+  const targetIdx = args.findIndex((a) => a === "--target");
+  if (targetIdx >= 0 && targetIdx + 1 < args.length) {
+    const target = args[targetIdx + 1];
+    args.splice(targetIdx, 2);
+    return { target, remaining: args };
+  }
+  return { target: "local", remaining: args };
+}
+
+function createTarget(targetName: string, configs?: ModuleDeployConfig[]): DeployTarget {
+  switch (targetName) {
+    case "local":
+      return new LocalTarget(configs);
+    case "docker":
+    case "k3s":
+      throw new Error(`Target "${targetName}" is not implemented yet. Only "local" is available in Phase 1.`);
+    default:
+      throw new Error(`Unknown target: "${targetName}". Supported: local, docker, k3s`);
+  }
+}
 
 async function main() {
   const args = process.argv.slice(2);
-  const command = args[0]?.toLowerCase();
-  const moduleName = args[1];
 
-  const target = new LocalTarget();
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(HELP);
+    process.exit(0);
+  }
+
+  const { target: targetName, remaining } = parseTargetFlag(args);
+  const command = remaining[0]?.toLowerCase();
+  const moduleName = remaining[1];
+
+  const target = createTarget(targetName, listModules());
   const deployer = createDeployer(target);
 
   switch (command) {
@@ -63,7 +114,7 @@ async function main() {
       }
       console.log(`Stopping ${moduleName}...`);
       await deployer.stop(moduleName);
-      console.log(`$;moduleName} stopped.`);
+      console.log(`${moduleName} stopped.`);
       break;
     }
 
@@ -88,17 +139,18 @@ async function main() {
     }
 
     case "cleanup": {
+      // Kill tracked instances
       const running = target.listRunning();
-      if (running.length === 0) {
-        console.log("No running instances to clean up.");
-        break;
+      if (running.length > 0) {
+        console.log(`Cleaning up ${running.length} tracked instance(s): ${running.join(", ")}`);
+        for (const name of running) {
+          await deployer.stop(name);
+          console.log(`  Stopped: ${name}`);
+        }
       }
-      console.log(`Cleaning up ${running.length} instance(s): ${running.join(", ")}`);
-      for (const name of running) {
-        await deployer.stop(name);
-        console.log(`  Stopped: ${name}`);
-      }
+
       // Also kill any zombie node processes on known ports
+      let zombieCount = 0;
       const modules = listModules();
       for (const m of modules) {
         if (!m.port) continue;
@@ -116,17 +168,24 @@ async function main() {
               console.log(`  Cleaning zombie on port ${m.port} (PID ${pid})`);
               try {
                 execSync(`taskkill /PID ${pid} /F`, { windowsHide: true, stdio: "ignore" });
+                zombieCount++;
               } catch { /* already dead */ }
             }
           }
         } catch { /* no listeners on this port */ }
       }
-      console.log("Cleanup complete.");
+      if (running.length === 0 && zombieCount === 0) {
+        console.log("No running instances or zombies to clean up.");
+      } else {
+        console.log(`Cleanup complete: ${running.length} tracked stopped, ${zombieCount} zombies killed.`);
+      }
       break;
     }
 
     default:
-      console.error("Usage: trideploy <deploy|deploy-all|stop|status|list|cleanup> [moduleName]");
+      console.error(`Unknown command: "${command}"`);
+      console.error("Usage: trideploy <deploy|deploy-all|stop|status|list|cleanup> [moduleName] [--target <target>]");
+      console.error("Run: trideploy --help");
       process.exit(1);
   }
 }

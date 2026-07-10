@@ -70,6 +70,15 @@ export function listModules(): ModuleDeployConfig[] {
       ],
       start: { command: "echo 'TriDeployment is a CLI tool, nothing to start'" },
     },
+    {
+      name: "TriTest",
+      repoPath: `${r}/TriTest`,
+      build: [
+        { command: "npm install" },
+        { command: "npx tsc" },
+      ],
+      start: { command: "echo 'TriTest is a CLI tool, nothing to start'" },
+    },
   ];
 
   return registry;

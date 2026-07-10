@@ -11,6 +11,9 @@ export interface DeployTarget {
 
   /** Get current status of a deployed module. */
   status(moduleName: string): Promise<DeployStatus>;
+
+  /** List all running instance names. */
+  listRunning(): string[];
 }
 
 /** Per-module deployment configuration. */

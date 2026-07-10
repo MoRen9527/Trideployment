@@ -21,6 +21,16 @@ interface RunningInstance {
 
 export class LocalTarget implements DeployTarget {
   private instances = new Map<string, RunningInstance>();
+  private knownConfigs: ModuleDeployConfig[];
+
+  /**
+   * @param knownConfigs Optional module configs for cross-process status lookup.
+   * When a status check is called from a different CLI invocation, the in-memory
+   * instances map is empty. If knownConfigs is provided, port-based fallback is used.
+   */
+  constructor(knownConfigs?: ModuleDeployConfig[]) {
+    this.knownConfigs = knownConfigs ?? [];
+  }
 
   async deploy(config: ModuleDeployConfig): Promise<DeployResult> {
     const buildLogs: string[] = [];
@@ -166,6 +176,30 @@ export class LocalTarget implements DeployTarget {
   async status(moduleName: string): Promise<DeployStatus> {
     const instance = this.instances.get(moduleName);
     if (!instance) {
+      // Fallback: check by port if we know it
+      const knownModules = this.knownConfigs;
+      const config = knownModules.find(
+        (m) => m.name.toLowerCase() === moduleName.toLowerCase()
+      );
+      if (config?.port) {
+        const healthUrl = config.healthUrl ?? `http://localhost:${config.port}/healthz`;
+        try {
+          const res = await fetch(healthUrl, { signal: AbortSignal.timeout(2000) });
+          return {
+            moduleName,
+            running: true,
+            port: config.port,
+            health: {
+              healthy: res.ok,
+              statusCode: res.status,
+              responseTimeMs: 0,
+              url: healthUrl,
+            },
+          };
+        } catch {
+          return { moduleName, running: false, port: config.port };
+        }
+      }
       return { moduleName, running: false };
     }
 
