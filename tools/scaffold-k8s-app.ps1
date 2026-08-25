@@ -26,8 +26,9 @@ Get-ChildItem -Path $templateDir -File | ForEach-Object {
   if (-not $DryRun) {
     New-Item -ItemType Directory -Force -Path $out | Out-Null
     $content = Get-Content $_.FullName -Raw
-    $content = $content.Replace('APP_NAME', $AppName)
+    # Must replace APP_NAMESPACE before APP_NAME to avoid APP_NAME corrupting APP_NAMESPACE
     $content = $content.Replace('APP_NAMESPACE', $Namespace)
+    $content = $content.Replace('APP_NAME', $AppName)
     $content = $content.Replace('APP_IMAGE', $Image)
     $content = $content.Replace('APP_PORT', [string]$Port)
     Set-Content -Path $target -Value $content -Encoding UTF8

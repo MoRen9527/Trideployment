@@ -40,6 +40,7 @@ export class LocalTarget implements DeployTarget {
       return {
         success: false,
         moduleName: config.name,
+        target: "local",
         buildLogs,
         error: `Repository not found at ${config.repoPath}`,
         deployedAt: new Date().toISOString(),
@@ -68,6 +69,7 @@ export class LocalTarget implements DeployTarget {
         return {
           success: false,
           moduleName: config.name,
+          target: "local",
           buildLogs,
           error: `Build step failed: ${step.command} — ${err.message}`,
           deployedAt: new Date().toISOString(),
@@ -142,6 +144,7 @@ export class LocalTarget implements DeployTarget {
     return {
       success: health.healthy,
       moduleName: config.name,
+      target: "local",
       instanceId: String(proc.pid ?? ""),
       port: config.port,
       health,

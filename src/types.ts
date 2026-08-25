@@ -72,6 +72,9 @@ export interface DeployResult {
   /** Module name. */
   moduleName: string;
 
+  /** Deployment target type (e.g. "local", "docker", "k3s"). */
+  target: string;
+
   /** Process ID (local target) or container ID (Docker/K8s). */
   instanceId?: string;
 

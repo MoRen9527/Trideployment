@@ -11,6 +11,7 @@ export class Deployer {
       return {
         success: false,
         moduleName,
+        target: this.target.constructor.name,
         buildLogs: [],
         error: `Unknown module: ${moduleName}. Known modules: ${listModuleNames().join(", ")}`,
         deployedAt: new Date().toISOString(),

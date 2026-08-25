@@ -19,19 +19,22 @@ import { listModules } from "./registry.js";
 const HELP = `TriDeploy — TriMetaverse deployment automation
 
 Usage:
-  trideploy deploy <moduleName> [--target <target>]
-  trideploy deploy-all [--target <target>]
-  trideploy stop <moduleName>
-  trideploy status <moduleName>
-  trideploy list
-  trideploy cleanup
+  trideploy deploy <moduleName> [--target <target>] [--format json]
+  trideploy deploy-all [--target <target>] [--format json]
+  trideploy stop <moduleName> [--format json]
+  trideploy status <moduleName> [--format json]
+  trideploy list [--format json]
+  trideploy cleanup [--format json]
   trideploy --help
 
 Targets: local (default), docker, k3s (future)
+Options:
+  --format json   Machine-readable JSON output (stdout); human logs go to stderr
 
 Examples:
   trideploy deploy TriMC
   trideploy deploy TriMC --target local
+  trideploy deploy TriMC --format json
   trideploy deploy-all
   trideploy list
   trideploy status TriMC`;
@@ -44,6 +47,15 @@ function parseTargetFlag(args: string[]): { target: string; remaining: string[] 
     return { target, remaining: args };
   }
   return { target: "local", remaining: args };
+}
+
+function parseFormatJson(args: string[]): { formatJson: boolean; remaining: string[] } {
+  const idx = args.findIndex((a) => a === "--format");
+  if (idx >= 0 && idx + 1 < args.length && args[idx + 1] === "json") {
+    args.splice(idx, 2);
+    return { formatJson: true, remaining: args };
+  }
+  return { formatJson: false, remaining: args };
 }
 
 function createTarget(targetName: string, configs?: ModuleDeployConfig[]): DeployTarget {
@@ -66,9 +78,16 @@ async function main() {
     process.exit(0);
   }
 
-  const { target: targetName, remaining } = parseTargetFlag(args);
+  const { target: targetName, remaining: afterTarget } = parseTargetFlag(args);
+  const { formatJson, remaining } = parseFormatJson(afterTarget);
   const command = remaining[0]?.toLowerCase();
   const moduleName = remaining[1];
+
+  // Helper: redirect console.log to stderr during human-readable output, restore for JSON
+  const originalLog = console.log;
+  const redirectLog = () => { console.log = (...a: unknown[]) => process.stderr.write(a.map(String).join(" ") + "\n"); };
+  const restoreLog = () => { console.log = originalLog; };
+  const outputJson = (obj: unknown) => { restoreLog(); console.log(JSON.stringify(obj)); };
 
   const target = createTarget(targetName, listModules());
   const deployer = createDeployer(target);
@@ -79,13 +98,19 @@ async function main() {
         console.error("Usage: trideploy deploy <moduleName>");
         process.exit(1);
       }
+      if (formatJson) redirectLog();
       console.log(`Deploying ${moduleName}...`);
       const result = await deployer.deploy(moduleName);
-      console.log(JSON.stringify(result, null, 2));
+      if (formatJson) {
+        outputJson(result);
+      } else {
+        console.log(JSON.stringify(result, null, 2));
+      }
       process.exit(result.success ? 0 : 1);
     }
 
     case "deploy-all": {
+      if (formatJson) redirectLog();
       const modules = listModules();
       console.log(`Deploying ${modules.length} modules: ${modules.map(m => m.name).join(", ")}`);
       const results: Record<string, unknown> = {};
@@ -104,6 +129,9 @@ async function main() {
         }
       }
       console.log(`\ndeploy-all ${allOk ? "succeeded" : "completed with failures"}`);
+      if (formatJson) {
+        outputJson({ allOk, count: modules.length, results });
+      }
       process.exit(allOk ? 0 : 1);
     }
 
@@ -112,9 +140,13 @@ async function main() {
         console.error("Usage: trideploy stop <moduleName>");
         process.exit(1);
       }
+      if (formatJson) redirectLog();
       console.log(`Stopping ${moduleName}...`);
       await deployer.stop(moduleName);
       console.log(`${moduleName} stopped.`);
+      if (formatJson) {
+        outputJson({ success: true, moduleName, action: "stop" });
+      }
       break;
     }
 
@@ -124,21 +156,30 @@ async function main() {
         process.exit(1);
       }
       const status = await deployer.status(moduleName);
-      console.log(JSON.stringify(status, null, 2));
+      console.log(JSON.stringify(status, formatJson ? undefined : null, formatJson ? undefined : 2));
       break;
     }
 
     case "list": {
+      if (formatJson) redirectLog();
       const modules = listModules();
       console.log("Known modules:");
       for (const m of modules) {
         console.log(`  ${m.name} — ${m.repoPath} (port: ${m.port ?? "N/A"})`);
       }
-      console.log(`\nRunning instances: ${target.listRunning().join(", ") || "(none)"}`);
+      const runningInstances = target.listRunning();
+      console.log(`\nRunning instances: ${runningInstances.join(", ") || "(none)"}`);
+      if (formatJson) {
+        outputJson({
+          modules: modules.map(m => ({ name: m.name, repoPath: m.repoPath, port: m.port ?? null })),
+          runningInstances,
+        });
+      }
       break;
     }
 
     case "cleanup": {
+      if (formatJson) redirectLog();
       // Kill tracked instances
       const running = target.listRunning();
       if (running.length > 0) {
@@ -162,7 +203,6 @@ async function main() {
             stdio: ["ignore", "pipe", "ignore"],
           });
           for (const line of output.split("\n")) {
-            // Only kill LISTENING sockets, skip TIME_WAIT (PID 0) and other states
             const trimmed = line.trim();
             if (!trimmed.includes("LISTENING")) continue;
             const pidMatch = trimmed.match(/(\d+)\s*$/);
@@ -182,12 +222,15 @@ async function main() {
       } else {
         console.log(`Cleanup complete: ${running.length} tracked stopped, ${zombieCount} zombies killed.`);
       }
+      if (formatJson) {
+        outputJson({ trackedStopped: running.length, zombiesKilled: zombieCount });
+      }
       break;
     }
 
     default:
       console.error(`Unknown command: "${command}"`);
-      console.error("Usage: trideploy <deploy|deploy-all|stop|status|list|cleanup> [moduleName] [--target <target>]");
+      console.error("Usage: trideploy <deploy|deploy-all|stop|status|list|cleanup> [moduleName] [--target <target>] [--format json]");
       console.error("Run: trideploy --help");
       process.exit(1);
   }
